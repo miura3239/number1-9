@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ナンバープレイス・マスター</title>
+<style>
+  :root {
+    --bg-color: #f4f7f6;
+    --panel-bg: #ffffff;
+    --text-color: #2c3e50;
+    --sub-text: #7f8c8d;
+    --border-light: #dcdde1;
+    --border-heavy: #2c3e50;
+    --cell-bg: #ffffff;
+    --cell-given: #ecf0f1;
+    --cell-selected: #a3d5ff;
+    --cell-related: #e8f4fd;
+    --cell-same-num: #ffeaa7;
+    --num-given: #2c3e50;
+    --num-user: #0984e3;
+    --num-error: #d63031;
+    --num-error-bg: #ffcccc;
+    --btn-bg: #ffffff;
+    --btn-hover: #f1f2f6;
+    --btn-active: #0984e3;
+    --btn-active-text: #ffffff;
+    --accent: #0984e3;
+    --shadow: 0 4px 12px rgba(0,0,0,0.08);
+  }
+
+  [data-theme="dark"] {
+    --bg-color: #1a1a2e;
+    --panel-bg: #16213e;
+    --text-color: #e2e8f0;
+    --sub-text: #94a3b8;
+    --border-light: #334155;
+    --border-heavy: #94a3b8;
+    --cell-bg: #1e293b;
+    --cell-given: #0f172a;
+    --cell-selected: #2563eb;
+    --cell-related: #1e3a5f;
+    --cell-same-num: #4a3f18;
+    --num-given: #f8fafc;
+    --num-user: #60a5fa;
+    --num-error: #f87171;
+    --num-error-bg: #451a1a;
+    --btn-bg: #1e293b;
+    --btn-hover: #334155;
+    --btn-active: #3b82f6;
+    --btn-active-text: #ffffff;
+    --accent: #3b82f6;
+    --shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    transition: background-color 0.3s, color 0.3s;
+  }
+
+  header {
+    width: 100%;
+    max-width: 500px;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  h1 {
+    font-size: 1.3rem;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .theme-btn {
+    background: var(--btn-bg);
+    color: var(--text-color);
+    border: 1px solid var(--border-light);
+    border-radius: 20px;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+  }
+
+  .container {
+    width: 100%;
+    max-width: 500px;
+    padding: 0 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* 難易度・情報バー */
+  .top-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel-bg);
+    padding: 8px 12px;
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .difficulty-group {
+    display: flex;
+    gap: 4px;
+  }
+
+  .diff-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--sub-text);
+    padding: 5px 8px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+
+  .diff-btn.active {
+    background: var(--btn-active);
+    color: var(--btn-active-text);
+  }
+
+  .stats-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.85rem;
+    font-weight: bold;
+  }
+
+  .stat-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .stat-label {
+    font-size: 0.65rem;
+    color: var(--sub-text);
+  }
+
+  /* 盤面エリア */
+  .board-wrapper {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: var(--border-heavy);
+    padding: 3px;
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+
+  .board {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    background: var(--border-light);
+    gap: 1px;
+  }
+
+  .board.size-9 {
+    grid-template-columns: repeat(9, 1fr);
+    grid-template-rows: repeat(9, 1fr);
+  }
+
+  .board.size-4 {
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+  }
+
+  .cell {
+    background: var(--cell-bg);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+    cursor: pointer;
+    position: relative;
+    transition: background-color 0.1s;
+  }
+
+  .size-9 .cell { font-size: clamp(1.2rem, 5vw, 1.8rem); }
+  .size-4 .cell { font-size: clamp(1.8rem, 8vw, 2.8rem); }
+
+  /* 太線（ブロック境界） */
+  .size-9 .cell[data-col="2"], .size-9 .cell[data-col="5"] {
+    border-right: 2px solid var(--border-heavy);
+  }
+  .size-9 .cell[data-row="2"], .size-9 .cell[data-row="5"] {
+    border-bottom: 2px solid var(--border-heavy);
+  }
+
+  .size-4 .cell[data-col="1"] {
+    border-right: 2px solid var(--border-heavy);
+  }
+  .size-4 .cell[data-row="1"] {
+    border-bottom: 2px solid var(--border-heavy);
+  }
+
+  /* セルの状態色 */
+  .cell.given {
+    background: var(--cell-given);
+    color: var(--num-given);
+  }
+  .cell.user-input {
+    color: var(--num-user);
+  }
+  .cell.related {
+    background: var(--cell-related);
+  }
+  .cell.same-num {
+    background: var(--cell-same-num);
+  }
+  .cell.selected {
+    background: var(--cell-selected) !important;
+  }
+  .cell.error {
+    background: var(--num-error-bg) !important;
+    color: var(--num-error) !important;
+  }
+
+  /* メモ表示 */
+  .notes-grid {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    padding: 2px;
+    pointer-events: none;
+  }
+  .size-9 .notes-grid {
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+  }
+  .size-4 .notes-grid {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+  }
+  .note-num {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: clamp(0.55rem, 2vw, 0.75rem);
+    color: var(--sub-text);
+    font-weight: normal;
+    line-height: 1;
+  }
+  .size-4 .note-num {
+    font-size: clamp(0.8rem, 3vw, 1.1rem);
+  }
+
+  /* アクションボタン群 */
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+
+  .action-btn {
+    background: var(--btn-bg);
+    color: var(--text-color);
+    border: 1px solid var(--border-light);
+    border-radius: 10px;
+    padding: 8px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: 0.15s;
+    position: relative;
+  }
+
+  .action-btn:active {
+    transform: scale(0.95);
+  }
+
+  .action-btn.active {
+    background: var(--btn-active);
+    color: var(--btn-active-text);
+    border-color: var(--btn-active);
+  }
+
+  .action-icon {
+    font-size: 1.2rem;
+  }
+
+  .badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background: #e17055;
+    color: white;
+    font-size: 0.65rem;
+    padding: 2px 6px;
+    border-radius: 10px;
+  }
+
+  /* 数字キーパッド */
+  .numpad {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 6px;
+  }
+  .numpad.size-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .num-btn {
+    background: var(--btn-bg);
+    color: var(--accent);
+    border: 1px solid var(--border-light);
+    border-radius: 10px;
+    aspect-ratio: 1 / 1.2;
+    font-size: 1.4rem;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    transition: 0.1s;
+    position: relative;
+  }
+
+  .num-btn:active {
+    transform: scale(0.92);
+    background: var(--btn-hover);
+  }
+
+  .num-btn.completed {
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  .rem-count {
+    font-size: 0.6rem;
+    color: var(--sub-text);
+    font-weight: normal;
+  }
+
+  /* モーダル（クリア画面など） */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    backdrop-filter: blur(3px);
+  }
+
+  .modal-overlay.show {
+    display: flex;
+  }
+
+  .modal {
+    background: var(--panel-bg);
+    padding: 24px;
+    border-radius: 16px;
+    text-align: center;
+    max-width: 340px;
+    width: 90%;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.8); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .modal h2 {
+    margin-top: 0;
+    color: var(--accent);
+    font-size: 1.6rem;
+  }
+
+  .modal p {
+    margin: 8px 0;
+    font-size: 1rem;
+  }
+
+  .new-record {
+    display: inline-block;
+    background: #fdcb6e;
+    color: #2d3436;
+    font-weight: bold;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    margin-bottom: 12px;
+  }
+
+  .primary-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 12px;
+  }
+
+  /* 紙吹雪キャンバス */
+  #confetti-canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 99;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<header>
+  <h1>🧩 ナンバープレイス</h1>
+  <button class="theme-btn" id="theme-toggle">🌙 ダーク</button>
+</header>
+
+<div class="container">
+  <!-- 難易度＆タイム -->
+  <div class="top-controls">
+    <div class="difficulty-group" id="diff-group">
+      <button class="diff-btn" data-diff="mini">入門4×4</button>
+      <button class="diff-btn active" data-diff="easy">かんたん</button>
+      <button class="diff-btn" data-diff="medium">ふつう</button>
+      <button class="diff-btn" data-diff="hard">むずかしい</button>
+    </div>
+    <div class="stats-group">
+      <div class="stat-item">
+        <span class="stat-label">ベスト</span>
+        <span id="best-time">--:--</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">タイム</span>
+        <span id="timer">00:00</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 盤面 -->
+  <div class="board-wrapper">
+    <div class="board size-9" id="board"></div>
+  </div>
+
+  <!-- 便利機能ボタン -->
+  <div class="actions">
+    <button class="action-btn" id="btn-undo">
+      <span class="action-icon">↩️</span>
+      <span>もどす</span>
+    </button>
+    <button class="action-btn" id="btn-erase">
+      <span class="action-icon">🧹</span>
+      <span>けす</span>
+    </button>
+    <button class="action-btn" id="btn-memo">
+      <span class="action-icon">✏️</span>
+      <span id="memo-label">メモ OFF</span>
+    </button>
+    <button class="action-btn" id="btn-check">
+      <span class="action-icon">🔍</span>
+      <span>チェック</span>
+    </button>
+    <button class="action-btn" id="btn-hint">
+      <span class="action-icon">💡</span>
+      <span>ヒント</span>
+      <span class="badge" id="hint-count">3</span>
+    </button>
+  </div>
+
+  <!-- 数字パッド -->
+  <div class="numpad" id="numpad"></div>
+</div>
+
+<!-- クリアモーダル -->
+<div class="modal-overlay" id="win-modal">
+  <div class="modal">
+    <h2>🎉 クリアおめでとう！</h2>
+    <div id="new-record-badge" class="new-record" style="display:none;">🏆 ベストタイム更新！</div>
+    <p>難易度: <strong id="win-diff">かんたん</strong></p>
+    <p>クリアタイム: <strong id="win-time">00:00</strong></p>
+    <button class="primary-btn" id="btn-next-game">あたらしい問題に挑戦！</button>
+  </div>
+</div>
+
+<script>
+/**
+ * ナンバープレイス・マスター ロジック
+ */
+const DIFFICULTIES = {
+  mini:   { name: '入門4×4', size: 4, boxR: 2, boxC: 2, remove: 6 },
+  easy:   { name: 'かんたん', size: 9, boxR: 3, boxC: 3, remove: 32 },
+  medium: { name: 'ふつう',   size: 9, boxR: 3, boxC: 3, remove: 44 },
+  hard:   { name: 'むずかしい', size: 9, boxR: 3, boxC: 3, remove: 54 }
+};
+
+let currentDiff = 'easy';
+let size = 9;
+let boxR = 3;
+let boxC = 3;
+
+let solution = [];
+let initialBoard = [];
+let userBoard = [];
+let notes = []; // notes[r][c] = Set of numbers
+let history = [];
+
+let selectedCell = null; // {r, c}
+let isMemoMode = false;
+let hintsLeft = 3;
+let showErrors = false;
+
+let seconds = 0;
+let timerInterval = null;
+let isGameOver = false;
+
+// DOM要素
+const boardEl = document.getElementById('board');
+const numpadEl = document.getElementById('numpad');
+const timerEl = document.getElementById('timer');
+const bestTimeEl = document.getElementById('best-time');
+const memoBtn = document.getElementById('btn-memo');
+const memoLabel = document.getElementById('memo-label');
+const checkBtn = document.getElementById('btn-check');
+const hintCountEl = document.getElementById('hint-count');
+const winModal = document.getElementById('win-modal');
+
+// 初期化
+function init() {
+  setupEventListeners();
+  loadTheme();
+  startNewGame('easy');
+}
+
+// テーマ切り替え
+function loadTheme() {
+  const saved = localStorage.getItem('sudoku_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+  updateThemeBtn(saved);
+}
+
+function updateThemeBtn(theme) {
+  const btn = document.getElementById('theme-toggle');
+  btn.textContent = theme === 'dark' ? '☀️ ライト' : '🌙 ダーク';
+}
+
+// 新しいゲーム開始
+function startNewGame(diffKey) {
+  currentDiff = diffKey;
+  const config = DIFFICULTIES[diffKey];
+  size = config.size;
+  boxR = config.boxR;
+  boxC = config.boxC;
+
+  // UI更新
+  document.querySelectorAll('.diff-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.diff === diffKey);
+  });
+  boardEl.className = `board size-${size}`;
+  numpadEl.className = `numpad size-${size}`;
+
+  // 状態リセット
+  isGameOver = false;
+  selectedCell = null;
+  isMemoMode = false;
+  updateMemoUI();
+  showErrors = false;
+  checkBtn.classList.remove('active');
+  hintsLeft = size === 4 ? 2 : 3;
+  hintCountEl.textContent = hintsLeft;
+  history = [];
+  winModal.classList.remove('show');
+  stopConfetti();
+
+  // 問題生成
+  generatePuzzle(config.remove);
+
+  // タイマー開始
+  updateBestTimeDisplay();
+  resetTimer();
+  startTimer();
+
+  // 描画
+  buildBoardDOM();
+  buildNumpadDOM();
+  render();
+}
+
+// 数独パズル生成（バックトラッキング＋ランダム穴あけ）
+function generatePuzzle(removeCount) {
+  solution = Array.from({ length: size }, () => Array(size).fill(0));
+  fillGrid(solution);
+
+  initialBoard = solution.map(row => [...row]);
+  let attempts = removeCount;
+  let coords = [];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      coords.push([r, c]);
+    }
+  }
+  shuffle(coords);
+
+  for (let [r, c] of coords) {
+    if (attempts <= 0) break;
+    const backup = initialBoard[r][c];
+    initialBoard[r][c] = 0;
+
+    // 解が一意かどうかチェック
+    let copy = initialBoard.map(row => [...row]);
+    if (countSolutions(copy) !== 1) {
+      initialBoard[r][c] = backup;
+    } else {
+      attempts--;
+    }
+  }
+
+  userBoard = initialBoard.map(row => [...row]);
+  notes = Array.from({ length: size }, () =>
+    Array.from({ length: size }, () => new Set())
+  );
+}
+
+function fillGrid(grid) {
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (grid[r][c] === 0) {
+        let nums = Array.from({ length: size }, (_, i) => i + 1);
+        shuffle(nums);
+        for (let num of nums) {
+          if (isValid(grid, r, c, num)) {
+            grid[r][c] = num;
+            if (fillGrid(grid)) return true;
+            grid[r][c] = 0;
+          }
+        }
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function countSolutions(grid, limit = 2) {
+  let count = 0;
+  function solve() {
+    if (count >= limit) return;
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (grid[r][c] === 0) {
+          for (let num = 1; num <= size; num++) {
+            if (isValid(grid, r, c, num)) {
+              grid[r][c] = num;
+              solve();
+              grid[r][c] = 0;
+            }
+          }
+          return;
+        }
+      }
+    }
+    count++;
+  }
+  solve();
+  return count;
+}
+
+function isValid(grid, r, c, num) {
+  for (let i = 0; i < size; i++) {
+    if (grid[r][i] === num) return false;
+    if (grid[i][c] === num) return false;
+  }
+  const startR = Math.floor(r / boxR) * boxR;
+  const startC = Math.floor(c / boxC) * boxC;
+  for (let i = 0; i < boxR; i++) {
+    for (let j = 0; j < boxC; j++) {
+      if (grid[startR + i][startC + j] === num) return false;
+    }
+  }
+  return true;
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+// DOM構築
+function buildBoardDOM() {
+  boardEl.innerHTML = '';
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.row = r;
+      cell.dataset.col = c;
+      cell.addEventListener('click', () => selectCell(r, c));
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+function buildNumpadDOM() {
+  numpadEl.innerHTML = '';
+  for (let n = 1; n <= size; n++) {
+    const btn = document.createElement('button');
+    btn.className = 'num-btn';
+    btn.dataset.num = n;
+    btn.innerHTML = `<span>${n}</span><span class="rem-count" id="rem-${n}"></span>`;
+    btn.addEventListener('click', () => handleNumberInput(n));
+    numpadEl.appendChild(btn);
+  }
+}
+
+// セル選択
+function selectCell(r, c) {
+  if (isGameOver) return;
+  selectedCell = { r, c };
+  render();
+}
+
+// 数字入力処理
+function handleNumberInput(num) {
+  if (isGameOver || !selectedCell) return;
+  const { r, c } = selectedCell;
+  if (initialBoard[r][c] !== 0) return; // 初期配置は変更不可
+
+  saveHistory();
+
+  if (isMemoMode) {
+    // メモモード
+    if (userBoard[r][c] !== 0) {
+      userBoard[r][c] = 0;
+    }
+    if (notes[r][c].has(num)) {
+      notes[r][c].delete(num);
+    } else {
+      notes[r][c].add(num);
+    }
+  } else {
+    // 通常入力モード
+    if (userBoard[r][c] === num) {
+      userBoard[r][c] = 0; // 同じ数字を押したら消す
+    } else {
+      userBoard[r][c] = num;
+      notes[r][c].clear();
+      // 同じ行・列・ブロックのメモからその数字を自動削除
+      autoClearNotes(r, c, num);
+    }
+  }
+
+  render();
+  checkWin();
+}
+
+function autoClearNotes(r, c, num) {
+  for (let i = 0; i < size; i++) {
+    notes[r][i].delete(num);
+    notes[i][c].delete(num);
+  }
+  const startR = Math.floor(r / boxR) * boxR;
+  const startC = Math.floor(c / boxC) * boxC;
+  for (let i = 0; i < boxR; i++) {
+    for (let j = 0; j < boxC; j++) {
+      notes[startR + i][startC + j].delete(num);
+    }
+  }
+}
+
+// 履歴保存（アンドゥ用）
+function saveHistory() {
+  history.push({
+    board: userBoard.map(row => [...row]),
+    notes: notes.map(row => row.map(set => new Set(set)))
+  });
+  if (history.length > 30) history.shift();
+}
+
+function undo() {
+  if (isGameOver || history.length === 0) return;
+  const prev = history.pop();
+  userBoard = prev.board;
+  notes = prev.notes;
+  render();
+}
+
+function erase() {
+  if (isGameOver || !selectedCell) return;
+  const { r, c } = selectedCell;
+  if (initialBoard[r][c] !== 0) return;
+  if (userBoard[r][c] === 0 && notes[r][c].size === 0) return;
+
+  saveHistory();
+  userBoard[r][c] = 0;
+  notes[r][c].clear();
+  render();
+}
+
+function useHint() {
+  if (isGameOver || hintsLeft <= 0) return;
+
+  // 選択中のセルが未入力または間違いならそこを埋める。そうでなければ空きマスを探す
+  let target = null;
+  if (selectedCell) {
+    const { r, c } = selectedCell;
+    if (userBoard[r][c] !== solution[r][c]) {
+      target = { r, c };
+    }
+  }
+  if (!target) {
+    let empties = [];
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (userBoard[r][c] !== solution[r][c]) {
+          empties.push({ r, c });
+        }
+      }
+    }
+    if (empties.length === 0) return;
+    target = empties[Math.floor(Math.random() * empties.length)];
+  }
+
+  saveHistory();
+  const { r, c } = target;
+  userBoard[r][c] = solution[r][c];
+  notes[r][c].clear();
+  autoClearNotes(r, c, solution[r][c]);
+  selectedCell = { r, c };
+
+  hintsLeft--;
+  hintCountEl.textContent = hintsLeft;
+  render();
+  checkWin();
+}
+
+// 画面描画
+function render() {
+  const cells = boardEl.children;
+  let selectedVal = null;
+  if (selectedCell) {
+    selectedVal = userBoard[selectedCell.r][selectedCell.c];
+  }
+
+  // 数字ごとの残りカウント用
+  let counts = Array(size + 1).fill(0);
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const idx = r * size + c;
+      const cell = cells[idx];
+      const val = userBoard[r][c];
+      const isGiven = initialBoard[r][c] !== 0;
+
+      if (val !== 0) counts[val]++;
+
+      // クラスリセット
+      cell.className = 'cell';
+      if (isGiven) cell.classList.add('given');
+      else if (val !== 0) cell.classList.add('user-input');
+
+      // ハイライト判定
+      if (selectedCell) {
+        const sr = selectedCell.r;
+        const sc = selectedCell.c;
+        const sameBox = Math.floor(r / boxR) === Math.floor(sr / boxR) &&
+                        Math.floor(c / boxC) === Math.floor(sc / boxC);
+
+        if (r === sr && c === sc) {
+          cell.classList.add('selected');
+        } else if (r === sr || c === sc || sameBox) {
+          cell.classList.add('related');
+        }
+
+        if (selectedVal !== 0 && val === selectedVal) {
+          cell.classList.add('same-num');
+        }
+      }
+
+      // 間違いチェック
+      if (showErrors && val !== 0 && val !== solution[r][c]) {
+        cell.classList.add('error');
+      }
+
+      // 中身の描画（数字 or メモ）
+      if (val !== 0) {
+        cell.textContent = val;
+      } else if (notes[r][c].size > 0) {
+        let html = '<div class="notes-grid">';
+        for (let n = 1; n <= size; n++) {
+          html += `<div class="note-num">${notes[r][c].has(n) ? n : ''}</div>`;
+        }
+        html += '</div>';
+        cell.innerHTML = html;
+      } else {
+        cell.textContent = '';
+      }
+    }
+  }
+
+  // 数字キーパッドの残り数更新
+  for (let n = 1; n <= size; n++) {
+    const rem = size - counts[n];
+    const btn = numpadEl.querySelector(`[data-num="${n}"]`);
+    const remEl = document.getElementById(`rem-${n}`);
+    if (rem <= 0) {
+      btn.classList.add('completed');
+      remEl.textContent = '';
+    } else {
+      btn.classList.remove('completed');
+      remEl.textContent = `あと${rem}`;
+    }
+  }
+}
+
+// クリア判定
+function checkWin() {
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (userBoard[r][c] !== solution[r][c]) return;
+    }
+  }
+
+  isGameOver = true;
+  stopTimer();
+
+  // ベストタイム更新確認
+  const bestKey = `sudoku_best_${currentDiff}`;
+  const prevBest = localStorage.getItem(bestKey);
+  let isNewRecord = false;
+
+  if (!prevBest || seconds < parseInt(prevBest, 10)) {
+    localStorage.setItem(bestKey, seconds);
+    isNewRecord = true;
+    updateBestTimeDisplay();
+  }
+
+  document.getElementById('win-diff').textContent = DIFFICULTIES[currentDiff].name;
+  document.getElementById('win-time').textContent = formatTime(seconds);
+  document.getElementById('new-record-badge').style.display = isNewRecord ? 'inline-block' : 'none';
+
+  startConfetti();
+  setTimeout(() => {
+    winModal.classList.add('show');
+  }, 600);
+}
+
+// タイマー関連
+function startTimer() {
+  stopTimer();
+  timerInterval = setInterval(() => {
+    seconds++;
+    timerEl.textContent = formatTime(seconds);
+  }, 1000);
+}
+
+function stopTimer() {
+  if (timerInterval) clearInterval(timerInterval);
+}
+
+function resetTimer() {
+  seconds = 0;
+  timerEl.textContent = '00:00';
+}
+
+function formatTime(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+function updateBestTimeDisplay() {
+  const best = localStorage.getItem(`sudoku_best_${currentDiff}`);
+  bestTimeEl.textContent = best ? formatTime(parseInt(best, 10)) : '--:--';
+}
+
+function updateMemoUI() {
+  memoBtn.classList.toggle('active', isMemoMode);
+  memoLabel.textContent = isMemoMode ? 'メモ ON' : 'メモ OFF';
+}
+
+// イベントリスナー設定
+function setupEventListeners() {
+  // テーマ切替
+  document.getElementById('theme-toggle').addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('sudoku_theme', next);
+    updateThemeBtn(next);
+  });
+
+  // 難易度変更
+  document.getElementById('diff-group').addEventListener('click', (e) => {
+    if (e.target.classList.contains('diff-btn')) {
+      startNewGame(e.target.dataset.diff);
+    }
+  });
+
+  // アクションボタン
+  document.getElementById('btn-undo').addEventListener('click', undo);
+  document.getElementById('btn-erase').addEventListener('click', erase);
+  memoBtn.addEventListener('click', () => {
+    isMemoMode = !isMemoMode;
+    updateMemoUI();
+  });
+  checkBtn.addEventListener('click', () => {
+    showErrors = !showErrors;
+    checkBtn.classList.toggle('active', showErrors);
+    render();
+  });
+  document.getElementById('btn-hint').addEventListener('click', useHint);
+  document.getElementById('btn-next-game').addEventListener('click', () => {
+    startNewGame(currentDiff);
+  });
+
+  // キーボード操作
+  document.addEventListener('keydown', (e) => {
+    if (isGameOver) return;
+
+    if (e.key >= '1' && e.key <= String(size)) {
+      handleNumberInput(parseInt(e.key, 10));
+    } else if (e.key === 'Backspace' || e.key === 'Delete') {
+      erase();
+    } else if (e.key.toLowerCase() === 'm') {
+      isMemoMode = !isMemoMode;
+      updateMemoUI();
+    } else if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) {
+      undo();
+    } else if (selectedCell && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      let { r, c } = selectedCell;
+      if (e.key === 'ArrowUp') r = (r - 1 + size) % size;
+      if (e.key === 'ArrowDown') r = (r + 1) % size;
+      if (e.key === 'ArrowLeft') c = (c - 1 + size) % size;
+      if (e.key === 'ArrowRight') c = (c + 1) % size;
+      selectCell(r, c);
+    }
+  });
+}
+
+// 紙吹雪アニメーション
+let confettiAnimId = null;
+function startConfetti() {
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const colors = ['#ff7675', '#74b9ff', '#55efc4', '#ffeaa7', '#a29bfe', '#fd79a8'];
+  const pieces = Array.from({ length: 120 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height - canvas.height,
+    w: Math.random() * 10 + 5,
+    h: Math.random() * 6 + 4,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    speedY: Math.random() * 3 + 2,
+    speedX: Math.random() * 2 - 1,
+    angle: Math.random() * 360,
+    spin: Math.random() * 6 - 3
+  }));
+
+  function update() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    pieces.forEach(p => {
+      p.y += p.speedY;
+      p.x += p.speedX;
+      p.angle += p.spin;
+      if (p.y > canvas.height) {
+        p.y = -10;
+        p.x = Math.random() * canvas.width;
+      }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.angle * Math.PI) / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+    confettiAnimId = requestAnimationFrame(update);
+  }
+  update();
+}
+
+function stopConfetti() {
+  if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+// 起動
+init();
+</script>
+</body>
+</html>
